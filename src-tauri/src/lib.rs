@@ -6,11 +6,17 @@ async fn save_cursor_file(
     file_name: String,
     bytes: Vec<u8>,
 ) -> Result<bool, String> {
-    let destination = app
-        .dialog()
-        .file()
-        .set_file_name(file_name)
-        .blocking_save_file();
+    let mut dialog = app.dialog().file().set_file_name(&file_name);
+    let lower = file_name.to_ascii_lowercase();
+    if lower.ends_with(".cur") {
+        dialog = dialog.add_filter("Windows 鼠标指针 (*.cur)", &["cur"]);
+    } else if lower.ends_with(".ani") {
+        dialog = dialog.add_filter("Windows 动画指针 (*.ani)", &["ani"]);
+    } else if lower.ends_with(".zip") {
+        dialog = dialog.add_filter("Windows 指针方案压缩包 (*.zip)", &["zip"]);
+    }
+
+    let destination = dialog.blocking_save_file();
 
     let Some(destination) = destination else {
         return Ok(false);

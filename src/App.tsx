@@ -3,14 +3,16 @@ import { AnimationPreview } from './components/AnimationPreview'
 import { CursorTestArea } from './components/CursorTestArea'
 import { EditorCanvas } from './components/EditorCanvas'
 import { FrameStrip } from './components/FrameStrip'
+import { RolePreview } from './components/RolePreview'
 import { encodeAni } from './cursor/encode-ani'
 import { encodeCur } from './cursor/encode-cur'
-import { clampHotspot } from './cursor/hotspot'
+import { clampHotspot, scaleHotspot } from './cursor/hotspot'
 import {
   OUTPUT_SIZES,
   type DecodedSource,
   type Hotspot,
   type OutputSize,
+  type PreviewSurface,
 } from './cursor/cursor-types'
 import { downloadBytes, filenameStem } from './export/download'
 import { decodeGifFile } from './image/decode-gif'
@@ -50,6 +52,10 @@ function isJpeg(file: File) {
   return file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name)
 }
 
+function isWebp(file: File) {
+  return file.type === 'image/webp' || /\.webp$/i.test(file.name)
+}
+
 function isGif(file: File) {
   return file.type === 'image/gif' || /\.gif$/i.test(file.name)
 }
@@ -61,6 +67,8 @@ function App() {
   const [selectedRole, setSelectedRole] = useState<CursorRoleId>('Arrow')
   const [themeName, setThemeName] = useState('Cursor Atelier 自定义方案')
   const [size, setSize] = useState<OutputSize>(32)
+  const [surface, setSurface] = useState<PreviewSurface>('light')
+  const [isDragging, setIsDragging] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -114,10 +122,10 @@ function App() {
         const file = files[0]
         if (isGif(file)) {
           decoded = await decodeGifFile(file)
-        } else if (isPng(file) || isJpeg(file)) {
+        } else if (isPng(file) || isJpeg(file) || isWebp(file)) {
           decoded = await decodeStaticFile(file)
         } else {
-          throw new Error('请选择 PNG、JPG/JPEG 或 GIF 文件。')
+          throw new Error('请选择 PNG、JPG/JPEG、WebP 或 GIF 文件。')
         }
       }
 
@@ -150,18 +158,44 @@ function App() {
 
   function handleDrop(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault()
+    setIsDragging(false)
     void loadFiles(event.dataTransfer.files)
   }
 
+  function handleDragOver(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault()
+    if (!isDragging) setIsDragging(true)
+  }
+
+  function handleDragLeave(event: DragEvent<HTMLLabelElement>) {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDragging(false)
+    }
+  }
+
   function handleSizeChange(nextSize: OutputSize) {
+    const previousSize = size
     setSize(nextSize)
-    setBasicDraft((current) => ({ ...current, hotspot: clampHotspot(current.hotspot, nextSize) }))
+    setBasicDraft((current) => ({
+      ...current,
+      hotspot: scaleHotspot(current.hotspot, previousSize, nextSize),
+    }))
     setThemeDrafts((current) => Object.fromEntries(
       Object.entries(current).map(([role, value]) => [
         role,
-        { ...value, hotspot: clampHotspot(value.hotspot, nextSize) },
+        { ...value, hotspot: scaleHotspot(value.hotspot, previousSize, nextSize) },
       ]),
     ) as Partial<Record<CursorRoleId, EditorDraft>>)
+  }
+
+  function clearSelectedRole() {
+    setThemeDrafts((current) => {
+      const next = { ...current }
+      delete next[selectedRole]
+      return next
+    })
+    setError(null)
+    setMessage(`已清空「${CURSOR_ROLES.find((role) => role.id === selectedRole)?.label}」。`)
   }
 
   function updateHotspot(axis: keyof Hotspot, rawValue: string) {
@@ -294,7 +328,7 @@ function App() {
             <h1 id="page-title">把图片变成你的鼠标指针。</h1>
           </div>
           <p>
-            导入 PNG、JPG、GIF 或一组 PNG，在 Canvas 中调整尺寸和热点，直接下载 CUR 或 ANI。
+            导入 PNG、JPG、WebP、GIF 或一组 PNG，在 Canvas 中调整尺寸和热点，直接下载 CUR 或 ANI。
             文件不会离开你的设备。
           </p>
         </section>
@@ -325,32 +359,60 @@ function App() {
               </label>
             </div>
             <div className="role-grid">
-              {CURSOR_ROLES.map((role, index) => (
-                <button
-                  key={role.id}
-                  type="button"
-                  className={`role-card${selectedRole === role.id ? ' is-selected' : ''}${themeDrafts[role.id]?.source ? ' is-ready' : ''}`}
-                  onClick={() => { setSelectedRole(role.id); setError(null); setMessage(null) }}
-                  aria-pressed={selectedRole === role.id}
-                >
-                  <span className="role-number">{String(index + 1).padStart(2, '0')}</span>
-                  <strong>{role.label}</strong>
-                  <span className="role-status">{themeDrafts[role.id]?.source ? '✓ 已设置' : '＋ 待设置'}</span>
-                </button>
-              ))}
+              {CURSOR_ROLES.map((role, index) => {
+                const roleDraft = themeDrafts[role.id]
+                const roleFrame = roleDraft?.source?.frames[roleDraft.selectedFrameIndex]
+                const isAnimated = (roleDraft?.source?.frames.length ?? 0) > 1
+                return (
+                  <button
+                    key={role.id}
+                    type="button"
+                    className={`role-card${selectedRole === role.id ? ' is-selected' : ''}${roleDraft?.source ? ' is-ready' : ''}`}
+                    onClick={() => { setSelectedRole(role.id); setError(null); setMessage(null) }}
+                    aria-pressed={selectedRole === role.id}
+                  >
+                    <div className="role-card-top">
+                      <span className="role-number">{String(index + 1).padStart(2, '0')}</span>
+                      {roleFrame && roleDraft && (
+                        <RolePreview frame={roleFrame} size={size} smoothing={roleDraft.smoothing} />
+                      )}
+                    </div>
+                    <strong>{role.label}</strong>
+                    <span className="role-status">
+                      {roleDraft?.source ? (isAnimated ? '✓ ANI 动画' : '✓ CUR 静图') : '＋ 待设置'}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
             <div className="theme-panel-footer">
-              <p>缺少的“水平调整”也已补齐。安装文件是 Windows 使用的 <code>install.inf</code>，不是 <code>.ini</code>。</p>
-              <button type="button" onClick={() => {
-                const arrow = themeDrafts.Arrow
-                if (!arrow?.source) return
-                setThemeDrafts((current) => Object.fromEntries(
-                  CURSOR_ROLES.map((role) => [role.id, current[role.id] ?? arrow]),
-                ) as Partial<Record<CursorRoleId, EditorDraft>>)
-                setMessage('已将“正常选择”复制到空白状态；仍可逐一替换。')
-              }} disabled={!themeDrafts.Arrow?.source || isExporting}>
-                用“正常选择”补齐空白状态
-              </button>
+              <p>完整支持 Windows 15 个经典状态。安装文件是 Windows 使用的 <code>install.inf</code>，不是 <code>.ini</code>。</p>
+              <div className="theme-footer-actions">
+                <button
+                  type="button"
+                  onClick={clearSelectedRole}
+                  disabled={!themeDrafts[selectedRole]?.source || isExporting}
+                >
+                  清空当前状态
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const arrow = themeDrafts.Arrow
+                    if (!arrow?.source) return
+                    setThemeDrafts((current) => Object.fromEntries(
+                      CURSOR_ROLES.map((role) => [
+                        role.id,
+                        current[role.id] ?? { ...arrow, hotspot: { ...arrow.hotspot } },
+                      ]),
+                    ) as Partial<Record<CursorRoleId, EditorDraft>>)
+                    setMessage('已将“正常选择”复制到空白状态；仍可逐一替换。')
+                  }}
+                  disabled={!themeDrafts.Arrow?.source || isExporting}
+                >
+                  用“正常选择”补齐空白状态
+                </button>
+              </div>
             </div>
             <div className="theme-export">
               <div>
@@ -365,21 +427,22 @@ function App() {
         )}
 
         <label
-          className={isLoading ? 'dropzone is-loading' : 'dropzone'}
+          className={`dropzone${isLoading ? ' is-loading' : ''}${isDragging ? ' is-dragging' : ''}`}
           onDrop={handleDrop}
-          onDragOver={(event) => event.preventDefault()}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
         >
           <input
             type="file"
-            accept="image/png,image/jpeg,image/gif,.png,.jpg,.jpeg,.gif"
+            accept="image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp,.gif"
             multiple
             onChange={handleFileChange}
             disabled={isLoading}
           />
           <span className="dropzone-icon" aria-hidden="true">＋</span>
           <span className="dropzone-copy">
-            <strong>{isLoading ? '正在本地解析…' : mode === 'advanced' ? `为“${CURSOR_ROLES.find((role) => role.id === selectedRole)?.label}”${source ? '替换' : '导入'}图片` : source ? '替换图片或动画' : '选择或拖入图片'}</strong>
-            <small>单张 PNG / JPG / GIF，或多张 PNG · 单文件最大 20 MB</small>
+            <strong>{isLoading ? '正在本地解析…' : isDragging ? '松开鼠标即可导入' : mode === 'advanced' ? `为“${CURSOR_ROLES.find((role) => role.id === selectedRole)?.label}”${source ? '替换' : '导入'}图片` : source ? '替换图片或动画' : '选择或拖入图片'}</strong>
+            <small>单张 PNG / JPG / WebP / GIF，或多张 PNG · 单文件最大 20 MB</small>
           </span>
           <span className="dropzone-action">浏览文件</span>
         </label>
@@ -399,7 +462,17 @@ function App() {
                     <span className="step-label">01 · 画面与热点</span>
                     <h2>{selectedFrame.name}</h2>
                   </div>
-                  <span className="file-kind">{source.sourceType.toUpperCase()}</span>
+                  <div className="panel-heading-actions">
+                    <button
+                      type="button"
+                      className="surface-toggle"
+                      onClick={() => setSurface((current) => (current === 'light' ? 'dark' : 'light'))}
+                      title="切换浅色/深色预览底色，便于查看浅色或发光指针"
+                    >
+                      {surface === 'light' ? '深色底' : '浅色底'}
+                    </button>
+                    <span className="file-kind">{source.sourceType.toUpperCase()}</span>
+                  </div>
                 </div>
 
                 <EditorCanvas
@@ -407,6 +480,7 @@ function App() {
                   size={size}
                   smoothing={smoothing}
                   hotspot={hotspot}
+                  surface={surface}
                   onHotspotChange={(nextHotspot) => updateDraft((current) => ({ ...current, hotspot: nextHotspot }))}
                 />
               </article>
@@ -460,6 +534,29 @@ function App() {
                         onChange={(event) => updateHotspot('y', event.target.value)}
                       />
                     </label>
+                  </div>
+                  <div className="hotspot-presets" aria-label="快捷热点预设">
+                    <button
+                      type="button"
+                      className="mini-action"
+                      onClick={() => updateDraft((current) => ({ ...current, hotspot: { x: 0, y: 0 } }))}
+                    >
+                      左上 (0,0)
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-action"
+                      onClick={() => updateDraft((current) => ({ ...current, hotspot: { x: Math.floor(size / 2), y: 0 } }))}
+                    >
+                      顶中
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-action"
+                      onClick={() => updateDraft((current) => ({ ...current, hotspot: { x: Math.floor(size / 2), y: Math.floor(size / 2) } }))}
+                    >
+                      居中
+                    </button>
                   </div>
                 </div>
 
@@ -541,6 +638,7 @@ function App() {
                     size={size}
                     smoothing={smoothing}
                     speed={speed}
+                    surface={surface}
                   />
                 </article>
               )}
@@ -557,6 +655,7 @@ function App() {
                   size={size}
                   smoothing={smoothing}
                   hotspot={hotspot}
+                  surface={surface}
                 />
               </article>
             </section>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react'
-import type { CursorFrame, Hotspot, OutputSize } from '../cursor/cursor-types'
+import type { CursorFrame, Hotspot, OutputSize, PreviewSurface } from '../cursor/cursor-types'
 import { clampHotspot, pointerToHotspot } from '../cursor/hotspot'
 import { renderFrameToCanvas } from '../image/render-frame'
 
@@ -8,6 +8,7 @@ type EditorCanvasProps = {
   size: OutputSize
   smoothing: boolean
   hotspot: Hotspot
+  surface: PreviewSurface
   onHotspotChange: (hotspot: Hotspot) => void
 }
 
@@ -16,6 +17,7 @@ export function EditorCanvas({
   size,
   smoothing,
   hotspot,
+  surface,
   onHotspotChange,
 }: EditorCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -48,11 +50,19 @@ export function EditorCanvas({
     )
   }
 
+  const canvasClass = [
+    'editor-canvas',
+    smoothing ? '' : 'pixelated',
+    surface === 'dark' ? 'is-dark-surface' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   return (
     <div className="editor-canvas-shell">
       <button
         type="button"
-        className={smoothing ? 'editor-canvas' : 'editor-canvas pixelated'}
+        className={canvasClass}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         aria-label={`点击设置热点，当前坐标 ${hotspot.x}, ${hotspot.y}`}
@@ -67,7 +77,7 @@ export function EditorCanvas({
           aria-hidden="true"
         />
       </button>
-      <p className="canvas-help">点击画布设置热点；聚焦后可用方向键微调。</p>
+      <p className="canvas-help">点击画布设置热点；聚焦后可用方向键逐像素微调。</p>
     </div>
   )
 }

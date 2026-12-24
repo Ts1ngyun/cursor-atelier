@@ -212,6 +212,37 @@ main {
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+.role-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.role-thumb {
+  display: block;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: white;
+  background-image:
+    linear-gradient(45deg, #edf0eb 25%, transparent 25%),
+    linear-gradient(-45deg, #edf0eb 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #edf0eb 75%),
+    linear-gradient(-45deg, transparent 75%, #edf0eb 75%);
+  background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+  background-size: 8px 8px;
+}
+
+.role-thumb canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .role-number,
 .role-status {
   color: var(--muted);
@@ -228,6 +259,13 @@ main {
 
 .theme-panel-footer {
   margin-top: 15px;
+}
+
+.theme-footer-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .theme-panel-footer button {
@@ -286,10 +324,16 @@ main {
 }
 
 .dropzone:hover,
-.dropzone:focus-within {
+.dropzone:focus-within,
+.dropzone.is-dragging {
   border-color: var(--accent);
   background: var(--surface);
   transform: translateY(-1px);
+}
+
+.dropzone.is-dragging {
+  border-style: solid;
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .dropzone.is-loading {
@@ -402,6 +446,32 @@ main {
   letter-spacing: -0.02em;
 }
 
+.panel-heading-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.surface-toggle,
+.mini-action {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--subtle);
+  cursor: pointer;
+  font-size: 0.74rem;
+  font-weight: 700;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.surface-toggle:hover,
+.mini-action:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .file-kind,
 .speed-badge {
   flex: 0 0 auto;
@@ -438,6 +508,17 @@ main {
   background-size: 16px 16px;
   cursor: crosshair;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 50%);
+}
+
+.editor-canvas.is-dark-surface,
+.animation-preview.is-dark-surface {
+  border-color: #2f3b35;
+  background-color: #1f2824;
+  background-image:
+    linear-gradient(45deg, #2a3630 25%, transparent 25%),
+    linear-gradient(-45deg, #2a3630 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2a3630 75%),
+    linear-gradient(-45deg, transparent 75%, #2a3630 75%);
 }
 
 .editor-canvas canvas,
@@ -587,6 +668,18 @@ main {
   background: transparent;
   text-align: right;
   font: 700 0.9rem/1 var(--mono);
+}
+
+.hotspot-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.hotspot-presets .mini-action {
+  padding: 7px 6px;
+  text-align: center;
 }
 
 .inline-control {
@@ -766,10 +859,16 @@ main {
   padding: 24px;
 }
 
+.animation-preview-shell {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
 .animation-preview {
   width: 180px;
   aspect-ratio: 1;
-  margin: 22px auto 4px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -781,6 +880,17 @@ main {
     linear-gradient(-45deg, transparent 75%, #eef0ed 75%);
   background-position: 0 0, 0 7px, 7px -7px, -7px 0;
   background-size: 14px 14px;
+}
+
+.animation-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.animation-frame-counter {
+  color: var(--muted);
+  font: 700 0.76rem/1 var(--mono);
 }
 
 .cursor-test-area {
@@ -795,6 +905,17 @@ main {
   background: var(--subtle);
   text-align: center;
   user-select: none;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.cursor-test-area.is-dark-surface {
+  border-color: #3d4e46;
+  color: #eef5f1;
+  background: #1d2722;
+}
+
+.cursor-test-area.is-dark-surface small {
+  color: #9cb2a6;
 }
 
 .cursor-test-area span {

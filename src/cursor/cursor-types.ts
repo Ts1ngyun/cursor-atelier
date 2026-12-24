@@ -14,9 +14,11 @@ export type CursorFrame = {
   delayMs: number
 }
 
+export type PreviewSurface = 'light' | 'dark'
+
 export type DecodedSource = {
   frames: CursorFrame[]
   kind: 'static' | 'animation'
-  sourceType: 'png' | 'jpeg' | 'gif' | 'png-sequence'
+  sourceType: 'png' | 'jpeg' | 'webp' | 'gif' | 'png-sequence'
   warning?: string
 }

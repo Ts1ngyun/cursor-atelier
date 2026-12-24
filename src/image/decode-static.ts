@@ -29,11 +29,12 @@ export async function decodeStaticFile(file: File): Promise<DecodedSource> {
       delayMs: 100,
     }
     const isJpeg = file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name)
+    const isWebp = file.type === 'image/webp' || /\.webp$/i.test(file.name)
 
     return {
       frames: [frame],
       kind: 'static',
-      sourceType: isJpeg ? 'jpeg' : 'png',
+      sourceType: isJpeg ? 'jpeg' : isWebp ? 'webp' : 'png',
       warning: isJpeg ? 'JPG 不支持透明背景；空白区域会保持透明，但图片本身通常带有不透明背景。' : undefined,
     }
   } finally {

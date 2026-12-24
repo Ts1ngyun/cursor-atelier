@@ -1,12 +1,32 @@
 import type { CursorFrame, OutputSize } from '../cursor/cursor-types'
 import { calculateContainRect } from './fit-frame'
 
+const sourceCanvasCache = new WeakMap<CursorFrame, HTMLCanvasElement>()
+
 function requireContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const context = canvas.getContext('2d')
   if (!context) {
     throw new Error('当前浏览器无法创建 Canvas 2D 上下文。')
   }
   return context
+}
+
+function getSourceCanvas(frame: CursorFrame): HTMLCanvasElement {
+  const cached = sourceCanvasCache.get(frame)
+  if (
+    cached &&
+    cached.width === frame.imageData.width &&
+    cached.height === frame.imageData.height
+  ) {
+    return cached
+  }
+
+  const source = document.createElement('canvas')
+  source.width = frame.imageData.width
+  source.height = frame.imageData.height
+  requireContext(source).putImageData(frame.imageData, 0, 0)
+  sourceCanvasCache.set(frame, source)
+  return source
 }
 
 export function renderFrameToCanvas(
@@ -16,14 +36,10 @@ export function renderFrameToCanvas(
   targetCanvas?: HTMLCanvasElement,
 ): HTMLCanvasElement {
   const canvas = targetCanvas ?? document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
+  if (canvas.width !== size) canvas.width = size
+  if (canvas.height !== size) canvas.height = size
 
-  const source = document.createElement('canvas')
-  source.width = frame.imageData.width
-  source.height = frame.imageData.height
-  requireContext(source).putImageData(frame.imageData, 0, 0)
-
+  const source = getSourceCanvas(frame)
   const context = requireContext(canvas)
   context.clearRect(0, 0, size, size)
   context.imageSmoothingEnabled = smoothing

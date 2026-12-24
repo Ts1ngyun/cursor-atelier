@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { CursorFrame, Hotspot, OutputSize } from '../cursor/cursor-types'
+import type { CursorFrame, Hotspot, OutputSize, PreviewSurface } from '../cursor/cursor-types'
 import { canvasToPngBlob, renderFrameToCanvas } from '../image/render-frame'
 
 type CursorTestAreaProps = {
@@ -7,9 +7,10 @@ type CursorTestAreaProps = {
   size: OutputSize
   smoothing: boolean
   hotspot: Hotspot
+  surface: PreviewSurface
 }
 
-export function CursorTestArea({ frame, size, smoothing, hotspot }: CursorTestAreaProps) {
+export function CursorTestArea({ frame, size, smoothing, hotspot, surface }: CursorTestAreaProps) {
   const [cursorUrl, setCursorUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export function CursorTestArea({ frame, size, smoothing, hotspot }: CursorTestAr
 
   return (
     <div
-      className="cursor-test-area"
+      className={surface === 'dark' ? 'cursor-test-area is-dark-surface' : 'cursor-test-area'}
       style={{
         cursor: cursorUrl
           ? `url("${cursorUrl}") ${hotspot.x} ${hotspot.y}, crosshair`

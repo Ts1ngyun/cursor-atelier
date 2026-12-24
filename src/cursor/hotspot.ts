@@ -29,3 +29,21 @@ export function pointerToHotspot(
     size,
   )
 }
+
+export function scaleHotspot(hotspot: Hotspot, fromSize: number, toSize: number): Hotspot {
+  if (!Number.isInteger(fromSize) || fromSize < 1 || !Number.isInteger(toSize) || toSize < 1) {
+    throw new RangeError('Cursor size must be a positive integer.')
+  }
+  if (fromSize === toSize) {
+    return clampHotspot(hotspot, toSize)
+  }
+
+  const ratio = toSize / fromSize
+  return clampHotspot(
+    {
+      x: Math.round(hotspot.x * ratio),
+      y: Math.round(hotspot.y * ratio),
+    },
+    toSize,
+  )
+}
